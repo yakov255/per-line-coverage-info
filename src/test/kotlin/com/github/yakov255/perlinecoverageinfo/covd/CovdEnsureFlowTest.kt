@@ -188,7 +188,7 @@ class CovdEnsureFlowTest : CovdTestBase() {
     }
 
     @Test
-    fun `ensure reports the no_component_jobs reason when a newer commit has another component`() {
+    fun `ensure reports the jobs_running reason when a newer commit has another component`() {
         val older = head
         val newer = commit("newer")
         gitlab.pipelines += FakeGitLab.Pipeline(30, newer, BRANCH)
@@ -199,7 +199,7 @@ class CovdEnsureFlowTest : CovdTestBase() {
 
         assertEquals(response.toString(), "ready", response.state)
         assertTrue(response.stale)
-        assertEquals("no_component_jobs", response.staleReason)
+        assertEquals("jobs_running", response.staleReason)
         assertEquals(older, response.commit)
         assertEquals(20L, response.pipelineId)
         assertEquals(1, gitlab.downloads)
@@ -250,6 +250,14 @@ class CovdEnsureFlowTest : CovdTestBase() {
         Cov4Reader(baseline).use { reader ->
             assertNotNull("the baseline must carry the same component's files", reader.getCoverage("core/web/src/Foo.php"))
         }
+
+        val index = JSON.parseToJsonElement(File(cacheDir, "$PROJECT_ID/cache-index.json").readText()).jsonObject
+        val branchesByCommit = index.getValue("entries").jsonArray.associate { element ->
+            val obj = element.jsonObject
+            obj.getValue("commitHash").jsonPrimitive.content to obj.getValue("branch").jsonPrimitive.content
+        }
+        assertEquals(BRANCH, branchesByCommit[head])
+        assertEquals("master", branchesByCommit[masterSha])
     }
 
     @Test
