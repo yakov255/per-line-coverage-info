@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ComponentConfigTest {
 
@@ -63,6 +64,43 @@ class ComponentConfigTest {
         )
 
         assertTrue(ComponentConfig.selectCoverageJobNames(names, raketa).isEmpty())
+    }
+
+    @Test
+    fun `raketa requests its own and the light coverage jobs`() {
+        val entry = ComponentConfig.allEntries().single { it.serviceDir == "raketa" }
+
+        assertEquals(
+            listOf("test:behat:coverage:raketa", "test:behat:coverage:light", "test:behat:raketa"),
+            entry.jobPrefixes,
+        )
+        val coverageJobs = listOf(
+            "test:behat:coverage:raketa-8.5: [sprint:1]",
+            "test:behat:coverage:light-8.5: [sprint:1]",
+        )
+        assertEquals(
+            coverageJobs,
+            ComponentConfig.selectCoverageJobNames(
+                coverageJobs + "test:behat-light-8.5: [sprint:1]" + "test:behat:coverage:avia-8.5: [sprint:1]",
+                entry,
+            ),
+        )
+    }
+
+    @Test
+    fun `components without extra jobs keep their two prefixes`() {
+        val hotels = ComponentConfig.allEntries().single { it.serviceDir == "api/hotels" }
+        assertEquals(listOf("test:behat:coverage:hotels", "test:behat:hotels"), hotels.jobPrefixes)
+    }
+
+    @Test
+    fun `a project opened inside app light uses the raketa component`() {
+        val gitRoot = File("/repo")
+
+        for (path in listOf("/repo", "/repo/app/light", "/repo/app/light/raketa")) {
+            assertEquals(path, "raketa", ComponentConfig.detectComponent(path, gitRoot)?.serviceDir)
+        }
+        assertEquals(null, ComponentConfig.detectComponent("/repo/app/lighthouse", gitRoot))
     }
 
     @Test

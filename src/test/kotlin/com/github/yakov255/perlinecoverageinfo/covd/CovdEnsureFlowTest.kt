@@ -1,5 +1,6 @@
 package com.github.yakov255.perlinecoverageinfo.covd
 
+import com.github.yakov255.perlinecoverageinfo.ComponentConfig
 import com.github.yakov255.perlinecoverageinfo.Cov4Reader
 import com.github.yakov255.perlinecoverageinfo.CovdClient
 import kotlinx.serialization.json.Json
@@ -321,6 +322,23 @@ class CovdEnsureFlowTest : CovdTestBase() {
         assertTrue(apiPath.isFile)
         assertTrue(webPath.isFile)
         assertEquals(2, gitlab.downloads)
+    }
+
+    @Test
+    fun `coverage jobs of several prefixes are merged into one component file`() {
+        val prefixes = ComponentConfig.allEntries().single { it.serviceDir == "raketa" }.jobPrefixes
+        readyPipeline(id = 100, sha = head, jobName = "test:behat:coverage:raketa-8.5: [sprint:1]")
+        gitlab.jobs += FakeGitLab.Job(1001, 100, "test:behat:coverage:light-8.5: [sprint:1]")
+        gitlab.shards[1001] = resource("shard2.covt")
+
+        val response = CovdClient.ensure(request(component = "raketa", jobPrefixes = prefixes))
+
+        assertEquals(response.toString(), "ready", response.state)
+        assertEquals(2, gitlab.downloads)
+        Cov4Reader(File(assertNotNull(response.cov4Path))).use { reader ->
+            assertEquals(setOf(10, 11, 12, 13), assertNotNull(reader.getCoverage("core/web/src/Foo.php")).keys)
+            assertNotNull("only the raketa shard has this file", reader.getCoverage("core/web/src/Empty.php"))
+        }
     }
 
     @Test

@@ -367,7 +367,7 @@ class CoverageLoadService(private val project: Project) {
             gitRoot = gitRoot.absolutePath,
             component = componentName,
             pathMode = if (componentName == "raketa") "raketa" else "",
-            jobPrefixes = listOf(entry.coverageJobPrefix, entry.jobPrefix),
+            jobPrefixes = entry.jobPrefixes,
             settings = CovdClient.Settings(
                 baseUrl = settings.gitlabBaseUrl,
                 projectId = settings.gitlabProjectId.toString(),
