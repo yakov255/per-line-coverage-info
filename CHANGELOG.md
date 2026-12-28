@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+- Show coverage for `app/light`: the raketa component now also loads the `test:behat:coverage:light` jobs, and a project opened inside `app/light` is recognized
+
 ## [2.8.1] - 2026-11-12
 
 - Use `raketa.dev` as the default GitLab domain again: it is the address every user can reach, while the internal `gitlab.raketa.in` resolves to an office-only address

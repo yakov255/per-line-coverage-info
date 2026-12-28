@@ -13,10 +13,16 @@ import java.io.File
  *   [jobPrefix], which covd uses to pick the jobs.
  *
  * Only raketa has `serviceDir == jobName`.
+ *
+ * [extraServiceDirs] and [extraJobNames] attach code that lives in another directory and is covered by
+ * its own CI job, but belongs to the same coverage report: raketa also includes Light (`app/light`,
+ * `test:behat:coverage:light`).
  */
 data class ComponentEntry(
     val serviceDir: String,
     val jobName: String,
+    val extraServiceDirs: List<String> = emptyList(),
+    val extraJobNames: List<String> = emptyList(),
 ) {
     /** CI job prefix of the legacy behat job, e.g. `test:behat:raketa`. */
     val jobPrefix: String = "test:behat:$jobName"
@@ -31,13 +37,24 @@ data class ComponentEntry(
      */
     val coverageJobPrefix: String = "test:behat:coverage:$jobName"
 
+    /** Dedicated coverage job prefixes of the component, its own job first. */
+    val coverageJobPrefixes: List<String> =
+        listOf(coverageJobPrefix) + extraJobNames.map { "test:behat:coverage:$it" }
+
+    /** Prefixes sent to covd: it merges all matching coverage jobs and uses the legacy one only without them. */
+    val jobPrefixes: List<String> = coverageJobPrefixes + jobPrefix
+
+    /** True when [gitRelativePath] is one of the component's directories or is inside one. */
+    fun containsPath(gitRelativePath: String): Boolean =
+        (listOf(serviceDir) + extraServiceDirs).any { gitRelativePath == it || gitRelativePath.startsWith("$it/") }
+
     /** True for the legacy `test:behat:<component>` job name (no coverage archive). */
     fun matchesLegacyJobName(name: String): Boolean =
         name.contains(jobPrefix, ignoreCase = true)
 
-    /** True for the dedicated `test:behat:coverage:<component>` job name. */
+    /** True for a dedicated `test:behat:coverage:<component>` job name, extra jobs included. */
     fun matchesCoverageJobName(name: String): Boolean =
-        name.contains(coverageJobPrefix, ignoreCase = true)
+        coverageJobPrefixes.any { name.contains(it, ignoreCase = true) }
 }
 
 object ComponentConfig {
@@ -46,7 +63,12 @@ object ComponentConfig {
 
     private val COMPONENTS = listOf(
         ComponentEntry("api/avia", "avia"),
-        ComponentEntry("raketa", "raketa"),
+        ComponentEntry(
+            "raketa",
+            "raketa",
+            extraServiceDirs = listOf("app/light"),
+            extraJobNames = listOf("light"),
+        ),
         ComponentEntry("api/hotels", "hotels"),
         ComponentEntry("api/transfer", "transfer"),
         ComponentEntry("api/rail", "rail"),
@@ -62,7 +84,7 @@ object ComponentConfig {
     /**
      * Определяет компонент для проекта.
      * - Корень репо → raketa
-     * - Вложенность в serviceDir → соответствующий компонент
+     * - Вложенность в serviceDir или extraServiceDirs → соответствующий компонент
      * - Иначе → null
      */
     fun detectComponent(projectBasePath: String, gitRoot: File): ComponentEntry? {
@@ -81,9 +103,7 @@ object ComponentConfig {
             return null
         }
 
-        val matched = COMPONENTS.firstOrNull { entry ->
-            gitRelative == entry.serviceDir || gitRelative.startsWith("${entry.serviceDir}/")
-        }
+        val matched = COMPONENTS.firstOrNull { it.containsPath(gitRelative) }
 
         if (matched != null) {
             log.info("ComponentConfig: detected component '${matched.serviceDir}' (gitRelative=$gitRelative)")
